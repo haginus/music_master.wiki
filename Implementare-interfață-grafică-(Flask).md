@@ -187,3 +187,114 @@ def list_songs_render():
 </tr>
 {%endfor%}
 ```
+#### Ștergerea pieselor
+La încărcarea paginii de listare a pieselor, se atașează un click listener la butoanele de ștergere din dreptul fiecărei piese. La apăsare, se obțin datele despre piesă (ID și titlu) atributele `data-key` și `data-title` ale elementului HTML corespunzător piesei și se afișează un mesaj de confirmare.
+```JS
+window.onload = function() {
+        var submitButton = document.getElementsByClassName('deleteSongButton');
+        for(i = 0; i < submitButton.length; i++)
+        submitButton[i].addEventListener("click", function(event) {
+            event.preventDefault();
+            var title = event.target.getAttribute('data-title')
+            var key = event.target.getAttribute('data-key')
+            if(confirm('Ștergeți melodia "' + title + '"?')) {
+                delete_song(key);
+            }
+        });
+    }
+```
+### Editarea pieselor
+
+Apăsând pe butonul de edit din dreptul unei piese sau pe butonul de adăugare piesă, utilizatorul este redirecționat la o pagină unde poate adăuga/modifica detaliile unei piese: Titlu, artiști, versuri.
+
+Sintaxa versurilor este verificată cu ajutorul script-ului `syntaxChecker.js`, funcția `attachChecker`, care este apelată la încărcarea paginilor de adăugare/editare. Aceasta verifică dacă parantezele sunt bine închise/deschise notifică utilizatorul de erori și îl împiedică să salveze modificările până acesta nu corectează erorile.
+
+```JS
+function attachChecker(containerId, btnId) {
+    var container = document.getElementById(containerId);
+    if(container == null) {
+        console.error("Could not attach checker.");
+        return;
+    }
+    var input = container.getElementsByTagName('TEXTAREA')[0];
+    var inputHelp = container.getElementsByClassName('input-help')[0];
+    var submitButton = document.getElementById(btnId);
+    chk();
+    input.addEventListener("keyup", chk);
+    var chk = function(event) {
+        reg = /^((\[[^\[\]]*\])+\s*)+$/g
+        if(input.value.match(reg) != null) {
+            inputHelp.textContent = "Formatare corectă"
+            inputHelp.style.color = '#757575';
+            submitButton.disabled = false;
+        } else {
+            inputHelp.textContent = "Formatare incorectă!"
+            inputHelp.style.color = '#C62828';
+            submitButton.disabled = true;
+        }
+    });
+}
+```
+
+#### Adăugarea unei piese
+Adăugarea unei piese se face la ruta `/admin/songs/add`.
+
+La completarea detaliilor unei noi piese și salvarea acesteia se va declanșa funcția `add_song` din `songEdit.js`, care va obține datele din câmpuri și va iniția un request POST către `/admin/songs/add`. La răspuns va afișa un mesaj în cazul succesului și va redirecționa utilizatorul către pagina de editare a noii piese create.
+```JS
+function add_song(req) {
+    var submitButton = document.getElementById('submit');
+    submitButton.disabled = true;
+    var xhttp = new XMLHttpRequest();
+    xhttp.onreadystatechange = function() {
+        if (this.readyState == 4 && this.status == 200) {
+                var res = JSON.parse(this.response);
+                if(res.success) {
+                    createToast("Piesă salvată.", 3000);
+                    setTimeout(function() {
+                        window.location.replace(`${window.location.origin}/admin/songs/edit/${res.song_id}`);
+                    }, 1000);
+                }
+            }
+    };
+    xhttp.open("POST", "/admin/songs/add", true);
+    xhttp.setRequestHeader("Content-Type", "application/json");
+    xhttp.send(JSON.stringify(req));
+}```
+
+Funcția Flask care obține datele din cerere și le dă mai departe către `IndexService`:
+```python
+@app.route('/admin/songs/add', methods=['POST'])
+def add_song_request():
+    if 'username' not in session:
+        return redirect(url_for('login'))
+    req = request.get_json()
+    title = req['title']
+    artists = req['artists']
+    lyrics = req['lyrics']
+    res = index_service.add_song(title, artists, lyrics)
+    return jsonify(res)
+```
+
+#### Modificarea unei piese
+Se face la ruta `/admin/songs/edit/<song_id>`.
+La randarea paginii, Flask include în form un câmp hidden care păstrează ID-ul cântecului, pentru manipulare ulterioară în JavaScript:
+```HTML
+<form class="page-content">
+    <input type="hidden" value="{{song.id}}" id="songId"/>
+    ...
+</form>
+```
+
+Înainte de randare, se verifică dacă ID-ul este valid și cântecul chiar există. De asemenea, se pregătește un string cu artiștii separați prin virgulă, așa cum se cere în instrucțiunile câmpului „artiști”.
+```python
+    ...
+    song = index_service.get_song(song_id)  # try get the song
+    if song is None:  # if there is not a song with this ID throw 404 error
+        abort(404)
+    artists = ''
+    for index in range(len(song.artists)):  # artists separated by comma for input
+        artists += song.artists[index]
+        if index < len(song.artists) - 1:
+            artists += ', '
+    return render_template("songs/edit_song.html", song=song, artists=artists)
+```
