@@ -1,4 +1,3 @@
-## Clasa IndexService
 Această clasă este serviciul ce asigură puntea de legătură între algoritm și interfața grafică. Este implementată sub forma unui Singleton și se folosește de două clase: `SongHandler` și `IndexHandler`.
 ```python
 class IndexService:
