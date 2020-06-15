@@ -115,3 +115,75 @@ function generate_bubble(res) {
     }
    ...
 ```
+
+### Flask/Funcția get_lyrics()
+Această funcție intermediază conexiunea între frond-end și back-end, apelând `IndexService.complete_lyrics` ce returnează rezultatul interogării utilizatorului.
+```python
+def get_lyrics():  # get query and take to complete_lyrics function
+    res = index_service.complete_lyrics(request.get_json()['query'])
+    return jsonify(res)
+```
+
+## Zona de administrare
+Zona de administrare este protejată prin obligarea utilizatorului să se autentifice.
+Sistemul de autentificare este deja implementat în Flask, prin variabila `session`.
+Paginile din zona de administrare, cât și rutele de tip POST care așteaptă un format JSON redirecționează la pagina de login în cazul în care nu este autentificat.
+```python
+    if 'username' not in session: # protect against not logged in users
+        return redirect(url_for('login'))
+```
+
+### Login
+Pentru a accesa zona de administrare, un utilizator trebuie să se logheze. Pagina de login reprezintă un form HTML care colectează datele de logare și le trimite prin POST tot la ruta `/login`. În cazul cererii POST, se verifică dacă datele de autentificare sunt corecte, iar dacă autentificarea se realizează cu succes, se adaugă în variabila sesiune numele de utilizator (pentru verificări ulterioare), iar utilizatorul este redirecționat la lista cu piese, în zona de administrare.
+
+```python
+@app.route('/login', methods=['GET', 'POST'])
+def login():
+    """
+        Login for admin
+    """
+    if request.method == 'POST':
+        if request.form['username'] == 'admin' and request.form['password'] == 'admin':
+            session['username'] = request.form['username']
+            return redirect(url_for('list_songs_render'))
+        else:
+            return redirect(url_for('login'))
+    return render_template("login.html")
+```
+
+### Logout
+La accesarea rutei `/logout`, se șterge din sesiune numele de utilizator, iar utilizatorul este redirecționat la pagina principală.
+```python
+@app.route('/logout')
+def logout():
+    session.pop('username', None)
+    return redirect(url_for('main'))
+```
+
+### Pagina cu lista de piese
+La accesarea rutei `/admin/songs` este afișată lista cu piese, putând fi realizate 3 acțiuni: ștergere, editare și adăugare piesă.
+Pentru afișarea pieselor, se obține lista de piese apelând `IndexService.get_songs()` care este cedată în randarea șablonului `songs/list.html`.
+
+```python
+@app.route('/admin/songs/')
+def list_songs_render():
+    if 'username' not in session: # protect against not logged in users
+        return redirect(url_for('login'))
+    songs_dict = index_service.get_songs()
+    return render_template("songs/list.html", songs=songs_dict)
+```
+
+În interiorul șablonului se realizează un for ce are rolul de a genera conținutul HTML pentru fiecare piesă.
+
+```HTML
+{%for key in songs%}
+<tr>
+    <td>{{songs[key].title}}</td>
+    <td>{%for i in range(songs[key].artists|length)%} {{songs[key].artists[i]}}{%if i < songs[key].artists|length - 1%}, {%endif%} {%endfor%}</td>
+    <td style="width: 90px">
+        <a href="edit/{{key}}"><button class="icon">edit</button></a>
+        <button data-key="{{key}}" data-title="{{songs[key].title}}" class="icon deleteSongButton">delete</button>
+    </td>
+</tr>
+{%endfor%}
+```
