@@ -1,6 +1,6 @@
 Music Master este o aplicație stil chat care așteaptă de la utilizator un mesaj ce conține o bucată dintr-o melodie, iar apoi răspunde cu următoarele versuri ale acesteia.
 
-Implementarea acestei aplicații s-a realizat în Python, utilizând Flask pentru a implementa interfața grafică cu utilizatorul.
+Implementarea acestei aplicații s-a realizat în Python, utilizând Flask pentru interfața grafică cu utilizatorul. De asemenea, pentru a se realiza prezervarea datelor, s-a folosit Pickle.
 
 ### Despre Python<sup> 1</sup>
 Python este un limbaj de programare interpretat, de nivel înalt, orientat pe obiecte, cu semantică dinamică. Nivelul său înalt construit în structuri de date, combinat cu tastarea dinamică și legarea dinamică, îl fac foarte atractiv pentru dezvoltarea rapidă a aplicațiilor. Python acceptă module și pachete, fapt ce încurajează modularitatea programului și reutilizarea codului.
