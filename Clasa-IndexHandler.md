@@ -49,7 +49,7 @@ Creăm `trace` luând primul cuvânt:
 Luăm cuvântul 'sa':
 ```python
 {
-  "PIESĂ1": [  # 'sa' intra pe poziții consecutive pentru fiecare dintre liste
+  "PIESĂ1": [  # 'sa' intră drept consecutiv pentru fiecare dintre liste
     [0, 1], [3, 4]  
   ],
   "PIESĂ2": [
@@ -60,7 +60,7 @@ Luăm cuvântul 'sa':
 Luăm cuvântul 'citesc':
 ```python
 {
-  "PIESĂ1": [  # 'citesc' intră pe poziții consecutive doar pe a doua listă
+  "PIESĂ1": [  # 'citesc' intră drept consecutiv doar pe a doua listă
     [0, 1], [3, 4, 5]  
   ],
   "PIESĂ2": [
@@ -72,3 +72,129 @@ Am terminat cuvintele. Observăm că singura listă de lungime 3 (lungimea lui s
 Adăugăm în `R` perechea `(PIESĂ1, 6)`.
 
 Deci, continuarea pentru interogare este în `PIESĂ1`, de la al 6-lea cuvânt.
+
+## Implementare
+### Funcția index_lyrics(self, song)
+Ia drept parametru un obiect `Song` și se folosește ce membrii săi ID și versuri pentru a indexa piesa, conform structurii definite mai sus.
+
+Înainte să indexeze efectiv, face toate literele din versuri minuscule și le elimină diacriticele. Cratimele sunt transformate în spații, iar celelalte semne de punctuație sunt eliminate.
+
+Sparge string-ul de versuri în cuvinte (folosind ca separator spațiu) și apoi începe indexarea.
+
+Pentru fiecare cuvânt, se elimină din interiorul acestuia părțile înconjurate de paranteze rotunde, care nu trebuie indexate, iar ce rămâne va fi indexat.
+
+```python
+    def index_lyrics(self, song):
+        lyrics = song.lyrics
+        lyrics = unidecode.unidecode(lyrics.lower())  # remove diacritics and lower the chars
+        to_index = [(m.group(0), (m.start(), m.end())) for m in re.finditer(r"[\(\)\d\w]+", lyrics)]  # break into words
+        for index in range(len(to_index)):  # for every (word, wordStart, wordEnd) tuple
+            tp = to_index[index]  # get tuple
+            word = tp[0]
+            word = re.sub(r"\([^\(\)]*\)", '', word)  # regex to remove parts that won't be indexed
+            if len(word) == 0:  # if nothing is left, ie: word is of form '(abc)' we don't index it
+                continue
+            res = (index, tp[1])  # construct tuple of wordCount and wordStart
+            prev = []
+            if word in self.lyrics_dict:
+                # if this word is in index get the previous list, otherwise we have a blank list
+                prev = self.lyrics_dict[word]
+            prev.append((song.id, res[0], res[1]))  # append to previous list
+            self.lyrics_dict.update({word: prev})  # update word with its new list of tuples
+        try:
+            self._save_files()
+            return {'success': True}
+        except IOError:
+            return {'success': False}
+```
+
+### Funcția remove_from_index(self, song)
+Face aceleași pregătiri ca funcția de indexare, însă în loc să introducă în index versurile, aceasta le scoate.
+```python
+    def remove_from_index(self, song):
+        """
+        Takes a song and removes it from index
+        Index for is index[word] = List of (songId, wordCount, (wordStart, wordEnd))
+        """
+        lyrics = song.lyrics
+        lyrics = unidecode.unidecode(lyrics.lower())  # remove diacritics and lower the chars
+        to_index = [(m.group(0), (m.start(), m.end())) for m in re.finditer(r"[\(\)\d\w]+", lyrics)]  # break into words
+        for index in range(len(to_index)):  # for every (word, wordStart, wordEnd) tuple
+            tp = to_index[index]  # get tuple
+            word = tp[0]  # get word
+            word = re.sub(r"\([^\(\)]*\)", '', word)  # regex to remove parts that were not indexed
+            if len(word) == 0:  # if nothing is left, ie: word is of form '(abc)' we don't have anything to remove
+                continue
+            res = (index, tp[1])  # construct tuple of wordCount and wordStart
+            prev = self.lyrics_dict[word]  # get the word in index
+            prev.remove((song.id, res[0], res[1]))  # remove occurrence marking this song
+            if len(prev) == 0:
+                # if there are no other occurrences of this word in other songs remove it from index
+                del self.lyrics_dict[word]
+            else:
+                self.lyrics_dict.update({word: prev})  # else just update with the new tuple list
+        try:
+            self._save_files()
+            return {'success': True}
+        except IOError:
+            return {'success': False}
+```
+
+### Funcția find_lyrics(self, to_index)
+Funcția care implementează algoritmul de căutare expus mai sus. Aceasta returnează o listă de potriviri `(id_piesă, cont)`, unde `cont` reprezintă unde se sfârșește ultimul cuvânt al potrivirii în string-ul de versuri al piesei.
+```python
+    def find_lyrics(self, to_index):
+        """
+        Gets a song part and returns continuation (if any).
+        """
+        for index in range(len(to_index)):  # for every word in this song part
+            to_index[index] = unidecode.unidecode(to_index[index].lower())
+            if to_index[index] not in self.lyrics_dict:
+                # if any of the words is not in the index then we don't have a match
+                return {'found': False}
+        trace = {}
+        # following things are deeply discussed in the documentation
+        for (song_id, word_index, char_index) in self.lyrics_dict[to_index[0]]:
+            # we create a trace starting with the first word of the song part
+            if song_id in trace:
+                trace[song_id].append([(word_index, char_index)])
+            else:
+                trace[song_id] = [[(word_index, char_index)]]
+        # trace is a dict with song IDs as keys and lists of successor words
+        # for every occurrence of the first word as values
+        for index in range(1, len(to_index)):  # for every second to last word in the song part
+            word = to_index[index]
+            has_cont = False
+            for_songs = {}
+            for (song_id, word_index, char_index) in self.lyrics_dict[word]:
+                # we get all occurrences of that word in all songs
+                if song_id in for_songs:
+                    for_songs[song_id].append((word_index, char_index))
+                else:
+                    for_songs[song_id] = [(word_index, char_index)]
+            for key in trace:  # for every song candidate in trace
+                if key in for_songs:  # we check whether that song has our word
+                    for occ in for_songs[key]:  # for every occurrence of the word in this song
+                        for trace_list_index in range(len(trace[key])):
+                            # for every list of successor words in song trace
+                            if index - 1 < len(trace[key][trace_list_index]):
+                                # check if count of word matches continuation
+                                if trace[key][trace_list_index][index - 1][0] + 1 == occ[0]:  # and words match
+                                    trace[key][trace_list_index].append(occ)  # then append to the trace
+                                    has_cont = True
+                                    # and mark that this sequence exists in one of these songs (for now)
+            if not has_cont:  # if none of the songs did match these conditions we stop (this query will return nothing)
+                break
+        found_songs = []
+
+        for key in trace:  # we construct the found songs list
+            for occ in trace[key]:
+                if len(occ) == len(to_index):  # we check if the length of the query
+                    # is equal to the length of the successive words, and if so we add to the list the song id
+                    # and the next word position in the lyrics string
+                    found_songs.append((key, occ[len(occ) - 1][1][1]))
+        if len(found_songs) > 0:  # if there are found songs
+            return {'found': True, 'songs': found_songs}  # return the list
+
+        return {'found': False}
+``` 
