@@ -6,10 +6,10 @@ Music Master este o aplicație stil chat care așteaptă de la utilizator un mes
 
 Implementarea acestei aplicații s-a realizat în Python, utilizând Flask pentru a implementa interfața grafică cu utilizatorul.
 
-### Despre Python
+### Despre Python<sup> 1</sup>
 Python este un limbaj de programare interpretat, de nivel înalt, orientat pe obiecte, cu semantică dinamică. Nivelul său înalt construit în structuri de date, combinat cu tastarea dinamică și legarea dinamică, îl fac foarte atractiv pentru dezvoltarea rapidă a aplicațiilor. Python acceptă module și pachete, fapt ce încurajează modularitatea programului și reutilizarea codului. https://www.python.org/doc/essays/blurb/
 
-### Despre Flask
+### Despre Flask<sup> 2</sup>
 Flask face parte din categoriile micro-framework-urilor web. Micro-framework-ul este, în mod normal, un cadru cu dependențe mici sau chiar deloc de bibliotecile externe. Acest lucru are și avantaje: framework-ul este ușor, există o mică dependență de actualizare, iar erorile de securitate sunt minime.
 https://pymbook.readthedocs.io/en/latest/flask.html
 ## User stories
